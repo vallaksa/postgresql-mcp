@@ -1,7 +1,7 @@
 {
   "name": "postgresql-mcp",
   "version": "1.0.0",
-  "description": "Read-only PostgreSQL MCP server for LLM agents — query, schema discovery, and table metadata",
+  "description": "Read-only PostgreSQL MCP server — stdio or Streamable HTTP, for any MCP client",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -15,7 +15,9 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/index.ts",
+    "dev:http": "tsx src/index.ts http",
     "start": "node dist/index.js",
+    "start:http": "node dist/index.js http",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -26,7 +28,9 @@
     "postgres",
     "llm",
     "cursor",
-    "claude"
+    "claude",
+    "claude-desktop",
+    "streamable-http"
   ],
   "license": "MIT",
   "engines": {
@@ -38,6 +42,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.11.0",
     "tsx": "^4.19.0",
