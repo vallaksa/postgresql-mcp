@@ -1,0 +1,15 @@
+services:
+  postgres-mcp:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DATABASE_URL: postgresql://mcp_reader:${MCP_READER_PASSWORD}@postgres:5432/${POSTGRES_DB:-devstrom}
+      MCP_API_KEY: ${MCP_API_KEY}
+      MCP_MAX_ROWS: ${MCP_MAX_ROWS:-100}
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  # Assumes a postgres service already exists on the same network.
+  # Replace `postgres` with your database hostname.
