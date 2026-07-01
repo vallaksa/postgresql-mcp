@@ -1,8 +1,8 @@
 # PostgreSQL MCP
 
-Read-only [Model Context Protocol](https://modelcontextprotocol.io) server for PostgreSQL. Gives LLM agents safe SQL access: schema discovery, table metadata, and `SELECT` queries inside `READ ONLY` transactions.
+Read-only [Model Context Protocol](https://modelcontextprotocol.io) server for PostgreSQL. Works with **any MCP client** — Cursor, Claude Desktop, Claude Code, VS Code, or custom clients over **stdio** or **Streamable HTTP**.
 
-Built as a maintained alternative to the deprecated `@modelcontextprotocol/server-postgres` package.
+Database credentials stay on the server. Clients connect with a URL and API key (HTTP) or spawn the binary locally (stdio).
 
 ## Features
 
@@ -11,7 +11,7 @@ Built as a maintained alternative to the deprecated `@modelcontextprotocol/serve
 - **`describe_table`** — column names, types, nullability, defaults
 - **Resources** — per-table schema JSON via MCP resources
 - **Safety** — SQL keyword guard + `BEGIN READ ONLY` transactions
-- **Config** — connection string via CLI arg or `DATABASE_URL` / `MCP_POSTGRES_URL`
+- **Transports** — stdio (local) and Streamable HTTP (hosted)
 
 ## Quick start
 
@@ -22,78 +22,141 @@ npm install
 npm run build
 ```
 
-Run with a connection string:
+### stdio (local MCP clients)
 
 ```bash
 export DATABASE_URL="postgresql://mcp_reader:password@localhost:5432/devstrom"
 npm start
+# or: node dist/index.js
 ```
 
-Or pass the URL as the first argument:
+### HTTP (hosted / remote MCP)
 
 ```bash
-node dist/index.js "postgresql://mcp_reader:password@localhost:5432/devstrom"
+export DATABASE_URL="postgresql://mcp_reader:password@localhost:5432/devstrom"
+export MCP_API_KEY="your-long-random-secret"
+npm run start:http
+# listens on http://0.0.0.0:3000/mcp
 ```
 
-## Cursor / Claude Desktop
+## Client configuration
 
-Add to `.cursor/mcp.json` or Claude config:
+### stdio — Claude Desktop, local Cursor, etc.
 
 ```json
 {
   "mcpServers": {
     "postgresql": {
       "command": "node",
-      "args": [
-        "/absolute/path/to/postgresql-mcp/dist/index.js",
-        "postgresql://mcp_reader:password@localhost:5432/devstrom"
-      ]
+      "args": ["/absolute/path/to/postgresql-mcp/dist/index.js"],
+      "env": {
+        "DATABASE_URL": "postgresql://mcp_reader:password@localhost:5432/devstrom"
+      }
     }
   }
 }
 ```
 
-After publishing to npm:
+Or publish to npm:
 
 ```json
 {
   "mcpServers": {
     "postgresql": {
       "command": "npx",
-      "args": ["-y", "postgresql-mcp", "postgresql://mcp_reader:password@localhost:5432/devstrom"]
+      "args": ["-y", "postgresql-mcp"],
+      "env": {
+        "DATABASE_URL": "postgresql://mcp_reader:password@localhost:5432/devstrom"
+      }
     }
   }
 }
 ```
 
-## Read-only database user
+### Streamable HTTP — any remote MCP client
 
-Create a dedicated reader (example for Dev-Strom):
+Point the client at your hosted endpoint. **No database URL in client config.**
 
-```bash
-psql -U postgres -d devstrom -f scripts/setup_readonly_user.sql
+```json
+{
+  "mcpServers": {
+    "postgresql": {
+      "url": "https://postgres-mcp.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer your-api-key"
+      }
+    }
+  }
+}
 ```
 
-Set `MCP_READER_PASSWORD` before running the script.
+Clients that only support stdio can bridge with [mcp-remote](https://www.npmjs.com/package/mcp-remote):
+
+```json
+{
+  "mcpServers": {
+    "postgresql": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://postgres-mcp.example.com/mcp",
+        "--header",
+        "Authorization:Bearer your-api-key"
+      ]
+    }
+  }
+}
+```
+
+## Docker
+
+```bash
+docker build -t postgresql-mcp .
+docker run --rm -p 3000:3000 \
+  -e DATABASE_URL="postgresql://mcp_reader:password@host.docker.internal:5432/devstrom" \
+  -e MCP_API_KEY="your-api-key" \
+  postgresql-mcp
+```
+
+See `docker-compose.example.yml` for a compose snippet.
+
+## Read-only database user
+
+```bash
+MCP_READER_PASSWORD='your-password' psql -U postgres -d devstrom \
+  -v ON_ERROR_STOP=1 -f scripts/setup_readonly_user.sql
+```
 
 ## Environment variables
 
 | Variable | Description |
 |----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string |
+| `DATABASE_URL` | PostgreSQL connection string (server-side) |
 | `MCP_POSTGRES_URL` | Alias for `DATABASE_URL` |
+| `MCP_TRANSPORT` | `stdio` (default) or `http` |
+| `MCP_API_KEY` | Bearer token for HTTP auth (required on non-loopback hosts) |
+| `HOST` / `MCP_HOST` | HTTP bind address (default `0.0.0.0`) |
+| `PORT` / `MCP_PORT` | HTTP port (default `3000`) |
+| `MCP_HTTP_PATH` | HTTP MCP path (default `/mcp`) |
 | `MCP_MAX_ROWS` | Max rows per query (default `100`, max `1000`) |
 
-## Dev-Strom integration
+## CLI
 
-In Dev-Strom, point `scripts/start_mcp.sh` at this server and set `MCP_POSTGRES_URL` in `.env`.
+```bash
+postgresql-mcp              # stdio (default)
+postgresql-mcp stdio        # stdio, explicit
+postgresql-mcp http           # Streamable HTTP server
+postgresql-mcp postgresql://...   # stdio with URL arg
+```
 
 ## Development
 
 ```bash
 npm test
 npm run typecheck
-npm run dev -- "postgresql://..."
+npm run dev -- postgresql://...
+npm run dev:http
 ```
 
 ## License

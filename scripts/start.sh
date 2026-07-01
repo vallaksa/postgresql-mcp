@@ -9,8 +9,12 @@ if [[ -z "${MCP_POSTGRES_URL:-${DATABASE_URL:-}}" ]]; then
 fi
 
 URL="${MCP_POSTGRES_URL:-$DATABASE_URL}"
+MODE="${MCP_TRANSPORT:-stdio}"
 
 if [[ -f "$ROOT/dist/index.js" ]]; then
+  if [[ "$MODE" == "http" ]]; then
+    exec node "$ROOT/dist/index.js" http
+  fi
   exec node "$ROOT/dist/index.js" "$URL"
 fi
 
