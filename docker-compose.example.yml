@@ -1,15 +1,31 @@
+# Copy to docker-compose.yml and create .env from .env.example
+#
+# Prerequisites:
+#   docker network create global-network   # once, if missing
+#   Postgres container named "postgres" on global-network
+#
+# Usage:
+#   cp docker-compose.example.yml docker-compose.yml
+#   cp .env.example .env   # fill in secrets; URL-encode @ in passwords as %40
+#   docker compose up -d --build
+
 services:
   postgres-mcp:
     build: .
+    image: postgresql-mcp:latest
+    container_name: postgres-mcp
+    restart: unless-stopped
+    env_file: .env
     ports:
       - "127.0.0.1:3000:3000"
-    environment:
-      DATABASE_URL: postgresql://mcp_reader:${MCP_READER_PASSWORD}@postgres:5432/${POSTGRES_DB:-devstrom}
-      MCP_API_KEY: ${MCP_API_KEY}
-      MCP_MAX_ROWS: ${MCP_MAX_ROWS:-100}
-    depends_on:
-      - postgres
-    restart: unless-stopped
+    networks:
+      - global-network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
-  # Assumes a postgres service already exists on the same network.
-  # Replace `postgres` with your database hostname.
+networks:
+  global-network:
+    external: true

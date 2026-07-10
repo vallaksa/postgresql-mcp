@@ -111,6 +111,19 @@ Clients that only support stdio can bridge with [mcp-remote](https://www.npmjs.c
 
 ## Docker
 
+### Compose (homelab / shared Postgres network)
+
+```bash
+cp docker-compose.example.yml docker-compose.yml
+cp .env.example .env   # set DATABASE_URL, MCP_API_KEY; encode @ in passwords as %40
+docker compose up -d --build
+curl -s http://127.0.0.1:3000/health
+```
+
+Expects an existing `global-network` and a Postgres container reachable as `postgres` (see comments in `docker-compose.example.yml`).
+
+### Single container
+
 ```bash
 docker build -t postgresql-mcp .
 docker run --rm -p 3000:3000 \
@@ -118,8 +131,6 @@ docker run --rm -p 3000:3000 \
   -e MCP_API_KEY="your-api-key" \
   postgresql-mcp
 ```
-
-See `docker-compose.example.yml` for a compose snippet.
 
 ## Read-only database user
 
